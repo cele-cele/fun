@@ -310,10 +310,15 @@ nav button{padding:0 min(2.5vw,16px);white-space:nowrap}
 nav{gap:5px}#show{border-color:#f7ce9080;color:#ffe1ae}
 #timer{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);font:italic min(32vw,18vh) Georgia;color:#fff5da;text-shadow:0 2px 6px #32132c,0 0 9px #ffbc84,0 0 33px #ffb575;pointer-events:none;z-index:3}
 @media(max-width:360px){nav button{padding:0 6px}}
+#fold{position:fixed;z-index:4;bottom:calc(max(3dvh,env(safe-area-inset-bottom)) + 44px);right:5px;width:40px;padding:0;border:none;background:transparent;font-size:21px}
+.folded #fold{bottom:max(2dvh,env(safe-area-inset-bottom));background:#0c122b77}
+.folded nav,.folded header{visibility:hidden;opacity:0}
+nav,header{transition:opacity .25s}
+header{box-sizing:border-box;padding:0 42px;line-height:1.6}
 </style>
 <script>
 if(location.hostname==='cele-cele.github.io'){
- const end=Date.parse(document.lastModified)+86400000
+ const end=Date.parse('2026-12-26T08:17:36Z')
  function checkExpiry(){
   if(Date.now()>=end)location.replace('./closed.html')
  }
@@ -322,13 +327,22 @@ if(location.hostname==='cele-cele.github.io'){
 </script><canvas></canvas><section>Merry Christmas<small>✧ 月 下 雪 松 ✧</small></section>
 <button id="music" aria-label="播放或暂停 Sakura Tears">♫</button><button id="repeat" aria-label="重播">↻</button>
 <header id="hint">上滑展开星河 · 下滑聚成树</header>
-<nav><input hidden type=file multiple accept="image/*" id="files"><button id="add">＋ 添加照片</button> <button id="mode">展开星河</button> <button id="show">烟花秀</button><button id="cam">开启手势</button></nav>
+<button id="fold" aria-expanded="true" aria-label="收起控制栏">⌄</button><nav><input hidden type=file multiple accept="image/*" id="files"><button id="add">＋ 添加照片</button> <button id="mode">展开星河</button> <button id="show">烟花秀</button><button id="cam">开启手势</button></nav>
 <div id="viewer" hidden><img id="big" draggable="false"><button id="prev">‹</button> <span id="count"></span> <button id="next">›</button> <button id="back">返回</button></div>
 <div id="timer" aria-live="polite"></div><video muted playsinline hidden id="vid"></video><div id="dot" hidden></div>
 <script>
 const $=id=>document.getElementById(id),cards=[],view=$('viewer'),cam=$('cam'),video=$('vid')
 let zoomTarget=1,sceneZoom=1,anchor=null,manual=null,seq=0,until=0,pose=-1,frames=0,openFrames=0
+$('fold').onclick=()=>{
+ const hidden=document.body.classList.toggle('folded')
+ $('fold').textContent=hidden?'⌃':'⌄'
+ $('fold').setAttribute('aria-label',hidden?'展开控制栏':'收起控制栏')
+ $('fold').setAttribute('aria-expanded',String(!hidden))
+}
+let pose3=0,locked=0,feedback='',feedbackUntil=0
 function playShow(alreadyCounted=false){
+ seq=0;anchor=null;locked=performance.now()+(alreadyCounted===true?3300:6300)
+
  expand(false);view.hidden=true;burst=[];previousT=-1
  manual=performance.now()-(alreadyCounted===true?3000:0);born=Math.min(born??manual,performance.now()-8200)
  $('show').textContent='倒计时'
@@ -337,9 +351,9 @@ $('show').onclick=playShow
 function showClock(ms,T){
  const elapsed=manual===null?T-7.85:(ms-manual)/1000
  const n=elapsed>=0&&elapsed<3&&!out?3-Math.floor(elapsed):0
- const label=n?String(n):''
+ const label=ms<feedbackUntil?feedback:n?String(n):''
  if($('timer').textContent!==label)$('timer').textContent=label
- $('timer').style.opacity=n?.8+.2*Math.cos(elapsed*6.283):0
+ $('timer').style.opacity=ms<feedbackUntil?1:n?.8+.2*Math.cos(elapsed*6.283):0
  $('show').textContent=n?'倒计时':'烟花秀'
  return elapsed+4.42
 }
@@ -389,18 +403,30 @@ let x=1-m[8].x,y=m[8].y,now=performance.now()
 $('dot').style.left=x*w+'px';$('dot').style.top=y*h+'px'
 const dist=(i,j)=>Math.hypot(m[i].x-m[j].x,m[i].y-m[j].y)
 let size=dist(0,9),gap=dist(4,8)/size
-let fingers=[8,12,16,20].filter(i=>dist(i,0)>dist(i-2,0)*1.15).length
-if(fingers!==pose){pose=fingers;frames=0}
+const raised=[8,12,16,20].map(i=>dist(i,0)>dist(i-2,0)*1.12)
+const fingers=raised.filter(Boolean).length
+const steer=raised[0]&&raised[3]&&fingers===2&&gap>.38
+const thumb=dist(4,17)>dist(5,17)*1.4&&dist(4,0)>dist(3,0)*1.08
+const three=fingers===3||(thumb&&raised[0]&&raised[1]&&fingers===2)
+const key=raised.join('')+thumb
+if(key!==pose){pose=key;frames=0}
 frames++
+if(now<locked){anchor=null;return}
 if(now>until)seq=0
-if(frames===3&&gap>.32){
- if(fingers===3){seq=1;until=now+1900}
- else if(seq===1&&fingers===2){seq=2;until=now+1900}
- else if(seq===2&&fingers===1){seq=0;playShow(true);last=now;return}
- else if(fingers===4||!fingers)seq=0
+if(frames>=2&&!steer){
+ if(seq===2&&fingers===1){
+  feedback='1';feedbackUntil=now+440;playShow(true);last=now;return
+ }
+ if(seq===1&&fingers===2&&(!thumb||!raised[0]||!raised[1]||pose3===3)){
+  seq=2;until=now+4200;feedback='2';feedbackUntil=now+650
+ }else if(!seq&&three&&gap>.28){
+  pose3=fingers;seq=1;until=now+4200;feedback='3';feedbackUntil=now+650
+ }
+ if(frames>=4&&(fingers===4||!fingers))seq=feedbackUntil=0
 }
 const palm=1-m[9].x
-if(fingers>=2&&gap>.5){
+if(steer&&frames>=2){
+ seq=feedbackUntil=0
  if(anchor){
   angle+=(palm-anchor.x)*4.5
   zoomTarget=Math.max(.72,Math.min(1.25,anchor.zoom*size/anchor.size))
@@ -411,7 +437,7 @@ openFrames=fingers===4&&gap>.5?openFrames+1:0
 closed=fingers===0?closed+1:0
 if(closed>=4){expand(false);historyX=[];return}
 if(gap>.5)pinched=false
-if(gap<.32&&!pinched&&fingers>=1&&now-last>500){
+if(!seq&&gap<.32&&!pinched&&fingers>=1&&now-last>500){
 pinched=true;last=now
 if(!cards.length)sparkle((x-.5)*w/s,(y-.49)*h/s)
 else if(!view.hidden)view.hidden=true
@@ -425,7 +451,7 @@ let dx=m[9].x-historyX[0][1]
 if(Math.abs(dx)>.2&&now-last>650){show(index+Math.sign(dx));last=now;historyX=[]}
 }}
 }
-function stopCam(){anchor=null;zoomTarget=1;seq=0;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;cam.textContent='开启手势';$('dot').hidden=true;$('hint').textContent='手势已关闭 · 可点击照片查看'}
+function stopCam(){anchor=null;zoomTarget=1;seq=feedbackUntil=0;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;cam.textContent='开启手势';$('dot').hidden=true;$('hint').textContent='手势已关闭 · 可点击照片查看'}
 onpagehide=stopCam
 cam.onclick=async()=>{
 if(stream)return stopCam()
@@ -438,7 +464,7 @@ if(!model){model=new Hands({locateFile:f=>base+f});model.setOptions({maxNumHands
 stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false})
 video.srcObject=stream;await video.play();cam.textContent='关闭手势';cam.disabled=false
 let active=stream
-while(stream===active){await model.send({image:video});if(stream!==active)break;$('hint').textContent=seq?('烟花秀 · '+(seq===1?'3 → 2 → 1':'2 → 1')):'✊ 聚树　🖐 星云　🤏 抓照 / 星光　👋 旋转 / 远近缩放';await new Promise(r=>setTimeout(r,45))}
+while(stream===active){await model.send({image:video});if(stream!==active)break;$('hint').textContent=seq?('烟花秀 · '+(seq===1?'3 → 2 → 1':'2 → 1')):'✊ 聚树 · 🖐 星云 · 🤏 抓照 / 星光 · 🤘 旋转缩放 · 321 烟花';await new Promise(r=>setTimeout(r,45))}
 }catch{stopCam();$('hint').textContent='请检查网络与摄像头权限，或用 HTTPS 打开'}
 finally{cam.disabled=false}}
 </script>
@@ -452,7 +478,7 @@ music.onplay=()=>$('music').textContent='Ⅱ'
 music.onpause=()=>$('music').textContent='♫'
 $('music').onclick=()=>music.paused?music.play().catch(()=>{}):music.pause()
 document.addEventListener('pointerdown',e=>{if(e.target!==$('music'))music.play().catch(()=>{})},{once:true})
-$('repeat').onclick=()=>{manual=null;zoomTarget=sceneZoom=1;anchor=null;taps=[];burst=[];expand(false);born=performance.now();music.currentTime=0;music.play().catch(()=>{})}
+$('repeat').onclick=()=>{manual=null;locked=feedbackUntil=seq=0;zoomTarget=sceneZoom=1;anchor=null;taps=[];burst=[];expand(false);born=performance.now();music.currentTime=0;music.play().catch(()=>{})}
 const ease=x=>(x=Math.max(0,Math.min(1,x)),x*x*(3-2*x))
 const dots=['#ffe9d1','#ffafcb','#ffe7a8','#ffc6de'].map(col=>{
  let e=document.createElement('canvas');e.width=e.height=64
@@ -870,7 +896,7 @@ function wishes(T,flow){
   if(wide)x*=Math.min(4.9,w/s/414)
   const age=T-when
   if(previousT>=0&&previousT<when-.56&&age>=-.56&&age<-.25&&!out)soundFX(true,x,color===2)
-  if(previousT<when&&age>=0&&age<.35&&!out)fireworks(x,y,color)
+  if(previousT<when&&age>=0&&age<1.5&&!out)fireworks(x,y,color)
   if(age>=-.56&&age<0&&!out){
    for(let j=0;j<44;j++){
     const k=1+age/.56-j*.005
