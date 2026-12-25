@@ -311,7 +311,15 @@ nav{gap:5px}#show{border-color:#f7ce9080;color:#ffe1ae}
 #timer{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);font:italic min(32vw,18vh) Georgia;color:#fff5da;text-shadow:0 2px 6px #32132c,0 0 9px #ffbc84,0 0 33px #ffb575;pointer-events:none;z-index:3}
 @media(max-width:360px){nav button{padding:0 6px}}
 </style>
-<canvas></canvas><section>Merry Christmas<small>✧ 月 下 雪 松 ✧</small></section>
+<script>
+if(location.hostname==='cele-cele.github.io'){
+ const end=Date.parse(document.lastModified)+86400000
+ function checkExpiry(){
+  if(Date.now()>=end)location.replace('./closed.html')
+ }
+ checkExpiry();setInterval(checkExpiry,1000);addEventListener('pageshow',checkExpiry)
+}
+</script><canvas></canvas><section>Merry Christmas<small>✧ 月 下 雪 松 ✧</small></section>
 <button id="music" aria-label="播放或暂停 Sakura Tears">♫</button><button id="repeat" aria-label="重播">↻</button>
 <header id="hint">上滑展开星河 · 下滑聚成树</header>
 <nav><input hidden type=file multiple accept="image/*" id="files"><button id="add">＋ 添加照片</button> <button id="mode">展开星河</button> <button id="show">烟花秀</button><button id="cam">开启手势</button></nav>
