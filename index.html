@@ -356,7 +356,7 @@ function playShow(alreadyCounted=false){
 }
 $('show').onclick=playShow
 function showClock(ms,T){
- const elapsed=manual===null?T-7.85:(ms-manual)/1000
+ const elapsed=manual===null?T-(7.85+2):(ms-manual)/1000
  const n=elapsed>=0&&elapsed<3&&!out?3-Math.floor(elapsed):0
  const label=ms<feedbackUntil?feedback:n?String(n):''
  if($('timer').textContent!==label)$('timer').textContent=label
