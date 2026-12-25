@@ -309,9 +309,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 nav button{padding:0 min(2.5vw,16px);white-space:nowrap}
 nav{gap:5px}#show{border-color:#f7ce9080;color:#ffe1ae}
 #timer{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:3;filter:drop-shadow(0 1px 1.3px #160c27) drop-shadow(0 0 2px #ffca9155)}
-#timer svg{display:block;width:clamp(38px,11vw,52px);overflow:visible}
-#timer circle{animation:gather .98s both}
-@keyframes gather{0%,100%{transform:translate(var(--dx),var(--dy));opacity:0}18%,78%{transform:translate(0,0);opacity:1}}
+#timer svg{display:block;width:clamp(38px,10.5vw,48px);overflow:visible}
+#timer path{fill:none;stroke:#fff0d9;stroke-width:1.55;stroke-linecap:round;stroke-dasharray:100;animation:pen .99s both}
+@keyframes pen{0%{stroke-dashoffset:100;opacity:0}38%,75%{stroke-dashoffset:0;opacity:.9}100%{stroke-dashoffset:0;opacity:0;transform:translateY(-3px)}}
 #nextSong,#songInfo{position:fixed;top:max(10px,env(safe-area-inset-top));z-index:3;font:13px/44px sans-serif;color:#ffeedc;text-shadow:0 1px 4px #000}
 #nextSong{left:50px;width:44px;background:none;border:none;padding:0}
 #songInfo{left:102px;pointer-events:none}
@@ -368,21 +368,13 @@ function showClock(ms,T){
   timer.setAttribute('aria-label',label)
   timer.replaceChildren()
   if(label){
-   const paths=['','M10 13 L18 6 V36 M11 36 H25','M7 15 C8 -1 34 5 23 20 Q20 24 7 36 L26 36','M7 11 C15 0 34 10 17 21 C33 20 27 44 6 33']
+   const paths=['','M9 16 Q17 13 23 7 Q16 20 11 36','M9 15 C6 7 24 1 26 11 C28 21 8 28 5 36 C12 29 21 41 28 32','M8 14 C10 6 26 3 26 11 C26 17 10 25 13 21 C18 17 27 18 23 27 C19 37 4 40 6 31']
    const svgEl=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag)
    const path=svgEl('path'),svg=svgEl('svg')
    svg.setAttribute('viewBox','0 0 34 44')
    path.setAttribute('d',paths[label])
-   const len=path.getTotalLength(),count=Math.round(len/2.85)
-   for(let i=0;i<=count;i++){
-    const pt=path.getPointAtLength(i*len/count),dot=svgEl('circle')
-    dot.setAttribute('cx',pt.x);dot.setAttribute('cy',pt.y)
-    dot.setAttribute('r',1.13+.12*Math.cos(i*4))
-    dot.setAttribute('fill',i%3?'#fff5df':'#ffd5af')
-    dot.style.setProperty('--dx',6*Math.sin(i*2.4)+'px')
-    dot.style.setProperty('--dy',6*Math.cos(i*2.4)+'px')
-    svg.append(dot)
-   }
+   path.setAttribute('pathLength','100')
+   svg.append(path)
    timer.append(svg)
   }
  }
@@ -892,13 +884,14 @@ function writePoem(){
  for(let y=0;y<540;y+=2)for(let x=0;x<840;x+=2)
  if(data[(840*y+x)*4+3]>95)dust.push([x/2-210,y/2-135,R(),R(),R()])
 }
+const bloomDuration=2.2, dissolveAt=bloomDuration+1.8
 function showPoem(age){
- if(age<=0||age>=3.5)return
- const z=Math.min(w/s/428,h/s/545,1.58),fade=ease((age-2.18)/1.26)
- g.save();g.translate(0,15+65*(z-1));g.scale(z,z)
+ if(age<=0||age>=dissolveAt+1.26)return
+ const bloom=ease(age/bloomDuration),z=Math.min(w/s/428,h/s/545,1.58)*(.09+.91*bloom),fade=ease((age-dissolveAt)/1.26)
+ g.save();g.scale(z,z);g.translate(-4,0)
  g.shadowBlur=0;g.globalCompositeOperation='lighter'
  for(const [x,y,u,v,k] of dust){
-  g.globalAlpha=veil*(1-fade)*(.42+.58*u)*(.82+.18*sin(age*5+k*51))
+  g.globalAlpha=ease(age/.86)*veil*(1-fade)*(.42+.58*u)*(.82+.18*sin(age*5+k*51))
   g.fillStyle=k>.78?'#ffcad9':k<.28?'#ffda9d':'#fffaf3'
   g.fillRect(x+v-.95+.15*sin(age*3+k*50),y+k-.95+.15*cos(age*3+v*50),.71+u*.59,.71+u*.59)
   if(k>.956)light(x,y,2.65,0)
@@ -993,7 +986,7 @@ function paint(ms){
  spread+=(+out-spread)*(1-Math.exp(-dt*4.5));sceneZoom+=(zoomTarget-sceneZoom)*(1-Math.exp(-dt*6));layout(t)
  let flow=ease(spread),W=w/s,H=h/s
  const winterAge=(ms-winterStart)/1000
- veil=ease(winterAge/.38)*(1-ease((winterAge-2.18)/1.26))
+ veil=ease(winterAge/.38)*(1-ease((winterAge-dissolveAt)/1.26))
  taps=taps.filter(p=>t-p.time<1.6)
  const last=taps[taps.length-1]
  wave=last&&t-last.time<.82?{x:last.x*s*d,y:last.y*s*d+H*.49*d,r:(t-last.time)*260*s*d,amp:(1-(t-last.time)/.82)*10*s*d}:null
