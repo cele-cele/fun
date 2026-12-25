@@ -790,11 +790,11 @@ const recordings={"lift3": "//uQZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWGlu
 function unlock(){
  const Audio=window.AudioContext||window.webkitAudioContext
  if(!Audio)return
- if(!audioCtx){
-  audioCtx=new Audio()
+ if(!audioCtx||audioCtx.state==='closed'){
+  try{audioCtx=new Audio()}catch{return}
   for(const [id,data] of Object.entries(recordings)){
    const bytes=Uint8Array.from(atob(data),ch=>ch.charCodeAt(0))
-   audioCtx.decodeAudioData(bytes.buffer,b=>clips[id]=b,()=>{})
+   audioCtx.decodeAudioData(bytes.buffer,b=>clips[id]=b,()=>{})?.catch(()=>{})
   }
   fxGain=audioCtx.createGain();fxGain.connect(audioCtx.destination)
   noiseBuf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate)
@@ -803,12 +803,17 @@ function unlock(){
  }
  if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{})
 }
-document.addEventListener('pointerdown',unlock,{passive:true})
-music.addEventListener('pause',()=>{if(fxGain)fxGain.gain.value=0})
-music.addEventListener('play',()=>{if(fxGain)fxGain.gain.value=1})
+for(const event of ['pointerdown','pointerup','touchend','click','keydown','WeixinJSBridgeReady']){
+ document.addEventListener(event,unlock,{capture:true,passive:true})
+}
+music.addEventListener('playing',unlock)
+window.addEventListener('pageshow',unlock)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)unlock()})
+unlock()
 function soundFX(lift,x=0,big=false){
+ if(audioCtx?.state!=='running')unlock()
  const a=audioCtx
- if(!a||music.paused||a.state!=='running')return
+ if(!a||a.state!=='running')return
  function sample(id,volume,delay=0){
   if(!clips[id])return false
   const src=a.createBufferSource(),gain=a.createGain()
